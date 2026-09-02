@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101613" />
+    <meta name="description" content="Rutina de gimnasio de Antonio para martes, jueves y sábado." />
+    <title>Antonio · Gimnasio</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css?v=5" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero__bar">
+        <a class="brand" href="./" aria-label="Inicio de Antonio Gimnasio">
+          <span class="brand__icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" role="img">
+              <path d="M7 19v10m5-15v20m24-15v10m-5-15v20M12 24h24" />
+            </svg>
+          </span>
+          <span><strong>ANTONIO</strong><small>GIMNASIO</small></span>
+        </a>
+        <span class="status-pill" id="connectionStatus"><i></i><span>Disponible</span></span>
+      </div>
+
+      <div class="hero__copy">
+        <p class="eyebrow">PLAN DE ENTRENAMIENTO</p>
+        <h1>Tu rutina, siempre a mano.</h1>
+        <p>Martes, jueves y sábado. Los pesos se guardan automáticamente en este dispositivo.</p>
+      </div>
+    </header>
+
+    <main>
+      <nav class="day-tabs" id="dayTabs" aria-label="Días de entrenamiento"></nav>
+
+      <section class="routine-head" aria-live="polite">
+        <div>
+          <p class="eyebrow" id="routineDay"></p>
+          <h2 id="routineTitle"></h2>
+          <p id="routineGoal"></p>
+        </div>
+        <div class="progress-card" aria-label="Progreso de pesos anotados">
+          <strong id="progressValue">0/0</strong>
+          <span>pesos anotados</span>
+          <div class="progress-track"><i id="progressBar"></i></div>
+        </div>
+      </section>
+
+      <div id="routineContent"></div>
+
+      <aside class="save-note">
+        <span aria-hidden="true">✓</span>
+        <div><strong>Peso actual e historial</strong><p>El peso se conserva mientras escribes. Pulsa “Registrar” para añadir la marca de hoy al historial.</p></div>
+      </aside>
+    </main>
+
+    <footer>
+      <span>Antonio · Rutina personal</span>
+      <span>Martes · Jueves · Sábado</span>
+    </footer>
+
+    <dialog class="image-viewer" id="imageViewer" aria-labelledby="viewerTitle">
+      <button class="image-viewer__close" id="viewerClose" type="button" aria-label="Cerrar imagen">×</button>
+      <img id="viewerImage" alt="" />
+      <p id="viewerTitle"></p>
+    </dialog>
+
+    <noscript>Necesitas activar JavaScript para ver y guardar la rutina.</noscript>
+    <script src="./app.js?v=5" defer></script>
+  </body>
+</html>

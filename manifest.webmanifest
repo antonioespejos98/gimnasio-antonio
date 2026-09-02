@@ -1,0 +1,20 @@
+{
+  "name": "Antonio · Gimnasio",
+  "short_name": "Antonio Gym",
+  "description": "Rutinas de gimnasio de martes, jueves y sábado.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f0d",
+  "theme_color": "#101613",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
