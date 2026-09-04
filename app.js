@@ -1,5 +1,6 @@
 const ASSET = "./assets/training/";
 const STORAGE_KEY = "antonio-gym-app-v1";
+const MANAGER_STORAGE_KEY = "manager-antonio-app-v1";
 
 const routines = [
   {
@@ -108,9 +109,67 @@ const routines = [
   }
 ];
 
+const metricConfig = {
+  weight: {
+    title: "Peso corporal",
+    subtitle: "Evolución corporal",
+    unit: "kg",
+    step: "0.1",
+    icon: "KG",
+    color: "#b9ef57"
+  },
+  pushups: {
+    title: "Flexiones máximas",
+    subtitle: "Máximo en una serie",
+    unit: "flexiones",
+    step: "1",
+    icon: "FX",
+    color: "#70b8ff"
+  }
+};
+
+const metricSeed = {
+  weight: [{ date: "2026-07-21", value: 75 }],
+  pushups: [{ date: "2026-07-21", value: 30 }]
+};
+
 const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
+
+function cleanMetricRows(rows, fallback) {
+  const source = Array.isArray(rows) ? rows : fallback;
+  return source
+    .filter((entry) => entry && /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date)) && Number.isFinite(Number(entry.value)))
+    .map((entry) => ({ date: String(entry.date), value: Number(entry.value) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function initialMetrics(saved) {
+  if (saved?.metrics && Array.isArray(saved.metrics.weight) && Array.isArray(saved.metrics.pushups)) {
+    return {
+      weight: cleanMetricRows(saved.metrics.weight, []),
+      pushups: cleanMetricRows(saved.metrics.pushups, [])
+    };
+  }
+
+  try {
+    const manager = JSON.parse(localStorage.getItem(MANAGER_STORAGE_KEY));
+    if (manager?.muscle && Array.isArray(manager.muscle.weight) && Array.isArray(manager.muscle.pushups)) {
+      return {
+        weight: cleanMetricRows(manager.muscle.weight, metricSeed.weight),
+        pushups: cleanMetricRows(manager.muscle.pushups, metricSeed.pushups)
+      };
+    }
+  } catch {
+    // El Manager puede no haberse usado en este navegador.
+  }
+
+  return {
+    weight: cleanMetricRows(metricSeed.weight, []),
+    pushups: cleanMetricRows(metricSeed.pushups, [])
+  };
+}
 
 function loadState() {
   try {
@@ -118,10 +177,11 @@ function loadState() {
     return {
       activeDay: saved?.activeDay || suggestedDay(),
       weights: saved?.weights || {},
-      history: saved?.history && typeof saved.history === "object" ? saved.history : {}
+      history: saved?.history && typeof saved.history === "object" ? saved.history : {},
+      metrics: initialMetrics(saved)
     };
   } catch {
-    return { activeDay: suggestedDay(), weights: {}, history: {} };
+    return { activeDay: suggestedDay(), weights: {}, history: {}, metrics: initialMetrics(null) };
   }
 }
 
@@ -139,6 +199,7 @@ const state = loadState();
 const tabs = document.querySelector("#dayTabs");
 const content = document.querySelector("#routineContent");
 const viewer = document.querySelector("#imageViewer");
+const metricCards = document.querySelector("#metricCards");
 
 function itemKey(routine, section, name) {
   return `${routine.id}|${section.title}|${name}`;
@@ -182,6 +243,155 @@ function formatHistoryDate(date) {
 
 function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 }).format(weight);
+}
+
+function formatMetricValue(metric, value) {
+  const maximumFractionDigits = metric === "pushups" ? 0 : 2;
+  return new Intl.NumberFormat("es-ES", { maximumFractionDigits }).format(value);
+}
+
+function metricChart(rows, metric) {
+  if (!rows.length) return `<div class="metric-chart-empty">Sin datos para mostrar</div>`;
+  const config = metricConfig[metric];
+  const values = rows.map((entry) => Number(entry.value));
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const padding = Math.max((max - min) * 0.2, max * 0.04, 1);
+  const chartMin = Math.max(0, min - padding);
+  const range = Math.max(max + padding - chartMin, 1);
+  const left = 12;
+  const right = 288;
+  const top = 12;
+  const bottom = 78;
+  const xAt = (index) => rows.length === 1 ? 150 : left + (index / (rows.length - 1)) * (right - left);
+  const yAt = (value) => bottom - ((value - chartMin) / range) * (bottom - top);
+  const points = values.map((value, index) => `${xAt(index)},${yAt(value)}`).join(" ");
+
+  return `
+    <svg class="metric-chart" viewBox="0 0 300 90" role="img" aria-label="Evolución de ${escapeHtml(config.title)}">
+      <line x1="12" y1="78" x2="288" y2="78" />
+      <line x1="12" y1="45" x2="288" y2="45" />
+      <polyline points="${points}" style="stroke:${config.color}" />
+      ${values.map((value, index) => `<circle cx="${xAt(index)}" cy="${yAt(value)}" r="4" style="stroke:${config.color}" />`).join("")}
+    </svg>
+  `;
+}
+
+function renderMetricCards(openMetric = "") {
+  metricCards.innerHTML = Object.entries(metricConfig).map(([metric, config]) => {
+    const rows = state.metrics[metric] || [];
+    const first = rows[0];
+    const latest = rows.at(-1);
+    const change = first && latest ? Math.round((latest.value - first.value) * 100) / 100 : 0;
+    const changeText = rows.length > 1
+      ? `${change > 0 ? "+" : ""}${formatMetricValue(metric, change)} ${config.unit}`
+      : "Primer registro";
+    const changeClass = change > 0 ? "is-up" : change < 0 ? "is-down" : "";
+
+    return `
+      <details class="metric-card" data-metric-card="${metric}"${metric === openMetric ? " open" : ""}>
+        <summary>
+          <span class="metric-icon">${config.icon}</span>
+          <span class="metric-summary-copy"><small>${escapeHtml(config.subtitle)}</small><strong>${escapeHtml(config.title)}</strong></span>
+          <span class="metric-current"><strong>${latest ? `${formatMetricValue(metric, latest.value)} <small>${escapeHtml(config.unit)}</small>` : "Sin datos"}</strong><em class="${changeClass}">${escapeHtml(changeText)}</em></span>
+        </summary>
+        <div class="metric-card__body">
+          ${metricChart(rows, metric)}
+          <div class="metric-new-entry">
+            <label><span>Fecha</span><input type="date" max="${localDateKey()}" value="${localDateKey()}" data-metric-new-date="${metric}" /></label>
+            <label><span>${metric === "weight" ? "Peso" : "Máximo"}</span><input type="number" min="0" step="${config.step}" inputmode="decimal" placeholder="${latest ? formatMetricValue(metric, latest.value) : "0"}" data-metric-new-value="${metric}" /></label>
+            <button type="button" data-metric-add="${metric}">Registrar</button>
+          </div>
+          <div class="metric-history">
+            <div class="metric-history__head"><strong>Historial</strong><span>${rows.length} ${rows.length === 1 ? "registro" : "registros"}</span></div>
+            ${rows.length ? `
+              <ol>
+                ${[...rows].reverse().map((entry) => `
+                  <li>
+                    <input type="date" max="${localDateKey()}" value="${entry.date}" data-metric-date="${metric}" data-original-date="${entry.date}" aria-label="Fecha de ${escapeHtml(config.title)}" />
+                    <span class="metric-value-edit"><input type="number" min="0" step="${config.step}" inputmode="decimal" value="${entry.value}" data-metric-value="${metric}" data-metric-date-key="${entry.date}" aria-label="Valor de ${escapeHtml(config.title)} del ${escapeHtml(formatHistoryDate(entry.date))}" /><small>${escapeHtml(config.unit)}</small></span>
+                    <button class="delete-mark" type="button" data-metric-delete="${metric}" data-metric-delete-date="${entry.date}" aria-label="Borrar ${escapeHtml(config.title)} del ${escapeHtml(formatHistoryDate(entry.date))}">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
+                    </button>
+                  </li>
+                `).join("")}
+              </ol>
+            ` : `<p class="metric-history-empty">Todavía no hay registros.</p>`}
+          </div>
+        </div>
+      </details>
+    `;
+  }).join("");
+}
+
+function normalizeMetricValue(metric, rawValue) {
+  const parsed = Number(String(rawValue).trim().replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return metric === "pushups" ? Math.round(parsed) : Math.round(parsed * 100) / 100;
+}
+
+function addMetricEntry(metric) {
+  const date = metricCards.querySelector(`[data-metric-new-date="${metric}"]`)?.value;
+  const valueInput = metricCards.querySelector(`[data-metric-new-value="${metric}"]`);
+  const value = normalizeMetricValue(metric, valueInput?.value ?? "");
+  if (!date || value === null || valueInput?.value === "") {
+    window.alert("Introduce una fecha y un valor válidos.");
+    return;
+  }
+
+  const rows = [...(state.metrics[metric] || [])];
+  const existingIndex = rows.findIndex((entry) => entry.date === date);
+  const entry = { date, value };
+  if (existingIndex >= 0) rows[existingIndex] = entry;
+  else rows.push(entry);
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  state.metrics[metric] = rows;
+  saveState();
+  renderMetricCards(metric);
+}
+
+function updateMetricDate(metric, originalDate, newDate) {
+  if (!newDate || newDate === originalDate) return;
+  const rows = [...(state.metrics[metric] || [])];
+  const entry = rows.find((row) => row.date === originalDate);
+  if (!entry) return;
+  if (newDate > localDateKey()) {
+    window.alert("La fecha no puede ser posterior a hoy.");
+    renderMetricCards(metric);
+    return;
+  }
+  if (rows.some((row) => row.date === newDate)) {
+    window.alert("Ya existe un registro para esa fecha.");
+    renderMetricCards(metric);
+    return;
+  }
+  entry.date = newDate;
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  state.metrics[metric] = rows;
+  saveState();
+  renderMetricCards(metric);
+}
+
+function updateMetricValue(metric, date, rawValue) {
+  const value = normalizeMetricValue(metric, rawValue);
+  if (value === null) {
+    window.alert("Introduce un valor válido.");
+    renderMetricCards(metric);
+    return;
+  }
+  state.metrics[metric] = (state.metrics[metric] || []).map((entry) => entry.date === date ? { ...entry, value } : entry);
+  saveState();
+  renderMetricCards(metric);
+}
+
+function deleteMetricEntry(metric, date) {
+  const config = metricConfig[metric];
+  const entry = (state.metrics[metric] || []).find((row) => row.date === date);
+  if (!config || !entry) return;
+  if (!window.confirm(`¿Borrar el registro de ${formatMetricValue(metric, entry.value)} ${config.unit} del ${formatHistoryDate(date)}?`)) return;
+  state.metrics[metric] = state.metrics[metric].filter((row) => row.date !== date);
+  saveState();
+  renderMetricCards(metric);
 }
 
 function renderHistory(history, key, openHistoryKey) {
@@ -380,6 +590,26 @@ tabs.addEventListener("click", (event) => {
   if (button) selectDay(button.dataset.day);
 });
 
+metricCards.addEventListener("click", (event) => {
+  const addButton = event.target.closest("[data-metric-add]");
+  if (addButton) {
+    addMetricEntry(addButton.dataset.metricAdd);
+    return;
+  }
+  const deleteButton = event.target.closest("[data-metric-delete]");
+  if (deleteButton) deleteMetricEntry(deleteButton.dataset.metricDelete, deleteButton.dataset.metricDeleteDate);
+});
+
+metricCards.addEventListener("change", (event) => {
+  const dateInput = event.target.closest("[data-metric-date]");
+  if (dateInput) {
+    updateMetricDate(dateInput.dataset.metricDate, dateInput.dataset.originalDate, dateInput.value);
+    return;
+  }
+  const valueInput = event.target.closest("[data-metric-value]");
+  if (valueInput) updateMetricValue(valueInput.dataset.metricValue, valueInput.dataset.metricDateKey, valueInput.value);
+});
+
 content.addEventListener("input", (event) => {
   const input = event.target.closest("[data-weight-key]");
   if (!input) return;
@@ -441,6 +671,7 @@ window.addEventListener("offline", updateConnection);
 
 removeNonMainWeightData();
 renderTabs();
+renderMetricCards();
 renderRoutine();
 updateConnection();
 

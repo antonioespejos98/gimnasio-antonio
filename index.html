@@ -8,7 +8,7 @@
     <title>Antonio · Gimnasio</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=5" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
   <body>
     <header class="hero">
@@ -33,6 +33,17 @@
 
     <main>
       <nav class="day-tabs" id="dayTabs" aria-label="Días de entrenamiento"></nav>
+
+      <section class="body-metrics" aria-labelledby="bodyMetricsTitle">
+        <div class="body-metrics__head">
+          <div>
+            <p class="eyebrow">PROGRESO FÍSICO</p>
+            <h2 id="bodyMetricsTitle">Peso y flexiones</h2>
+          </div>
+          <p>Registra tus marcas y consulta la evolución.</p>
+        </div>
+        <div class="metric-grid" id="metricCards"></div>
+      </section>
 
       <section class="routine-head" aria-live="polite">
         <div>
@@ -67,6 +78,6 @@
     </dialog>
 
     <noscript>Necesitas activar JavaScript para ver y guardar la rutina.</noscript>
-    <script src="./app.js?v=5" defer></script>
+    <script src="./app.js?v=6" defer></script>
   </body>
 </html>

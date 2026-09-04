@@ -5,6 +5,9 @@ Aplicación web móvil independiente con las rutinas de martes, jueves y sábado
 ## Qué incluye
 
 - Las tres rutinas completas con imágenes.
+- Registro de peso corporal y flexiones máximas, con resumen y gráfica de evolución.
+- Historial de peso y flexiones con fecha y valor editables, además de borrado confirmado.
+- Importación inicial de los registros del Manager cuando ambas aplicaciones se abren en el mismo navegador y dominio.
 - Un campo para anotar el peso en cada ejercicio del bloque principal (no aparece en calentamientos ni estiramientos).
 - Un historial fechado para esos ejercicios: cada día puedes registrar o actualizar una marca y ver la diferencia respecto a la primera.
 - Edición de fechas y borrado confirmado de marcas por si necesitas corregir el historial.
