@@ -8,7 +8,7 @@
     <title>Antonio · Gimnasio</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=6" />
+    <link rel="stylesheet" href="./styles.css?v=9" />
   </head>
   <body>
     <header class="hero">
@@ -40,7 +40,7 @@
             <p class="eyebrow">PROGRESO FÍSICO</p>
             <h2 id="bodyMetricsTitle">Peso y flexiones</h2>
           </div>
-          <p>Registra tus marcas y consulta la evolución.</p>
+          <p>Registra tus marcas y consulta la evolución. <span class="save-status" id="saveStatus" data-status="saving" role="status" aria-live="polite">Comprobando datos…</span></p>
         </div>
         <div class="metric-grid" id="metricCards"></div>
       </section>
@@ -62,7 +62,18 @@
 
       <aside class="save-note">
         <span aria-hidden="true">✓</span>
-        <div><strong>Peso actual e historial</strong><p>El peso se conserva mientras escribes. Pulsa “Registrar” para añadir la marca de hoy al historial.</p></div>
+        <div class="save-note__body">
+          <strong>Guardado automático reforzado</strong>
+          <p>Los datos se guardan al escribir y se conserva una segunda copia en el navegador. Pulsa “Registrar” para abrir la marca de hoy en el historial del ejercicio.</p>
+          <div class="backup-actions" aria-label="Copias de seguridad">
+            <button type="button" id="downloadBackup">Descargar copia</button>
+            <label>
+              Restaurar copia
+              <input type="file" id="restoreBackup" accept="application/json,.json" />
+            </label>
+          </div>
+          <small class="backup-file-status" id="backupFileStatus" role="status" aria-live="polite">Guarda una copia JSON para llevar tus datos a otro dispositivo.</small>
+        </div>
       </aside>
     </main>
 
@@ -78,6 +89,6 @@
     </dialog>
 
     <noscript>Necesitas activar JavaScript para ver y guardar la rutina.</noscript>
-    <script src="./app.js?v=6" defer></script>
+    <script src="./app.js?v=9" defer></script>
   </body>
 </html>

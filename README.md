@@ -11,7 +11,11 @@ Aplicación web móvil independiente con las rutinas de martes, jueves y sábado
 - Un campo para anotar el peso en cada ejercicio del bloque principal (no aparece en calentamientos ni estiramientos).
 - Un historial fechado para esos ejercicios: cada día puedes registrar o actualizar una marca y ver la diferencia respecto a la primera.
 - Edición de fechas y borrado confirmado de marcas por si necesitas corregir el historial.
-- Guardado automático en el dispositivo mediante `localStorage`.
+- Guardado automático al escribir, con doble copia en `localStorage` e IndexedDB.
+- Recuperación automática desde la copia de seguridad del navegador si falla o desaparece `localStorage`.
+- Solicitud de almacenamiento persistente al navegador móvil para reducir el riesgo de borrado automático.
+- Descarga de una copia JSON con todos los pesos, flexiones e historiales.
+- Restauración de la copia JSON en el mismo móvil, otro navegador o un dispositivo nuevo.
 - Instalación como aplicación desde el navegador del móvil.
 - Funcionamiento sin conexión después de la primera visita.
 - Rutas relativas compatibles con GitHub Pages, incluso si se publica dentro de un subdirectorio.
@@ -32,4 +36,4 @@ Cuando GitHub termine el despliegue, la app estará disponible en una dirección
 
 Abre esa dirección una vez con conexión. Después podrás añadirla a la pantalla de inicio y la rutina seguirá disponible si el gimnasio tiene mala cobertura.
 
-> Los pesos se guardan en el navegador del dispositivo. Si borras los datos del navegador o cambias de móvil, no se transfieren automáticamente.
+> Los datos se guardan en el navegador del dispositivo. No uses navegación privada. Si borras manualmente los datos del sitio, cambias de navegador o cambias de móvil, no se transfieren automáticamente porque GitHub Pages no incluye una base de datos en la nube.

@@ -1,6 +1,15 @@
 const ASSET = "./assets/training/";
 const STORAGE_KEY = "antonio-gym-app-v1";
 const MANAGER_STORAGE_KEY = "manager-antonio-app-v1";
+const DATABASE_NAME = "antonio-gym-storage";
+const DATABASE_VERSION = 1;
+const DATABASE_STORE = "app-state";
+const DATABASE_RECORD_KEY = "current";
+const BACKUP_FORMAT = "antonio-gym-backup";
+const LAST_BACKUP_KEY = "antonio-gym-last-file-backup";
+
+let durableWriteQueue = Promise.resolve();
+let saveRevision = 0;
 
 const routines = [
   {
@@ -171,17 +180,23 @@ function initialMetrics(saved) {
   };
 }
 
+function normalizeState(saved) {
+  const savedAt = Number(saved?._savedAt);
+  return {
+    activeDay: routines.some((routine) => routine.id === saved?.activeDay) ? saved.activeDay : suggestedDay(),
+    weights: saved?.weights && typeof saved.weights === "object" ? saved.weights : {},
+    history: saved?.history && typeof saved.history === "object" ? saved.history : {},
+    metrics: initialMetrics(saved),
+    _savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0
+  };
+}
+
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return {
-      activeDay: saved?.activeDay || suggestedDay(),
-      weights: saved?.weights || {},
-      history: saved?.history && typeof saved.history === "object" ? saved.history : {},
-      metrics: initialMetrics(saved)
-    };
+    return normalizeState(saved);
   } catch {
-    return { activeDay: suggestedDay(), weights: {}, history: {}, metrics: initialMetrics(null) };
+    return normalizeState(null);
   }
 }
 
@@ -205,11 +220,179 @@ function itemKey(routine, section, name) {
   return `${routine.id}|${section.title}|${name}`;
 }
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function setSaveStatus(message, status = "saved") {
+  const element = document.querySelector("#saveStatus");
+  if (!element) return;
+  element.textContent = message;
+  element.dataset.status = status;
 }
 
-function removeNonMainWeightData() {
+function openStorageDatabase() {
+  if (!("indexedDB" in window)) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(DATABASE_STORE)) {
+        database.createObjectStore(DATABASE_STORE, { keyPath: "key" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function writeIndexedState(snapshot) {
+  const database = await openStorageDatabase();
+  if (!database) return false;
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction(DATABASE_STORE, "readwrite");
+    transaction.objectStore(DATABASE_STORE).put({
+      key: DATABASE_RECORD_KEY,
+      savedAt: snapshot._savedAt,
+      state: snapshot
+    });
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  database.close();
+  return true;
+}
+
+async function readIndexedState() {
+  const database = await openStorageDatabase();
+  if (!database) return null;
+  const record = await new Promise((resolve, reject) => {
+    const transaction = database.transaction(DATABASE_STORE, "readonly");
+    const request = transaction.objectStore(DATABASE_STORE).get(DATABASE_RECORD_KEY);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  database.close();
+  return record;
+}
+
+function stateSnapshot() {
+  return JSON.parse(JSON.stringify(state));
+}
+
+function formatBackupMoment(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function setBackupStatus(message, status = "saved") {
+  const element = document.querySelector("#backupFileStatus");
+  if (!element) return;
+  element.textContent = message;
+  element.dataset.status = status;
+}
+
+function loadBackupStatus() {
+  try {
+    const moment = localStorage.getItem(LAST_BACKUP_KEY);
+    const formatted = formatBackupMoment(moment);
+    if (formatted) setBackupStatus(`Última copia descargada: ${formatted}`);
+  } catch {
+    // El estado de la copia es informativo; no impide guardar los entrenamientos.
+  }
+}
+
+function downloadBackupFile() {
+  saveState();
+  const createdAt = new Date().toISOString();
+  const payload = {
+    format: BACKUP_FORMAT,
+    version: 1,
+    createdAt,
+    state: stateSnapshot()
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `antonio-gimnasio-${localDateKey()}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, createdAt);
+  } catch {
+    // La descarga ya contiene todos los datos aunque no se recuerde su fecha.
+  }
+  setBackupStatus(`Copia descargada: ${formatBackupMoment(createdAt)}`);
+}
+
+async function restoreBackupFile(file) {
+  if (!file) return;
+  setBackupStatus("Comprobando la copia…", "saving");
+  try {
+    const payload = JSON.parse(await file.text());
+    if (payload?.format !== BACKUP_FORMAT || payload?.version !== 1 || !payload?.state) {
+      throw new Error("Formato de copia no reconocido");
+    }
+    const restored = payload.state;
+    const hasValidData = restored
+      && typeof restored === "object"
+      && restored.weights && typeof restored.weights === "object"
+      && restored.history && typeof restored.history === "object"
+      && Array.isArray(restored.metrics?.weight)
+      && Array.isArray(restored.metrics?.pushups);
+    if (!hasValidData) throw new Error("La copia está incompleta");
+
+    Object.assign(state, normalizeState(restored));
+    removeNonMainWeightData(false);
+    saveState();
+    renderTabs();
+    renderMetricCards();
+    renderRoutine();
+    setBackupStatus(`Copia restaurada: ${formatBackupMoment(payload.createdAt || Date.now())}`);
+  } catch {
+    setBackupStatus("No se pudo restaurar: el archivo no es una copia válida.", "error");
+  }
+}
+
+function saveState() {
+  state._savedAt = Date.now();
+  const snapshot = stateSnapshot();
+  const revision = ++saveRevision;
+  let savedLocally = false;
+  setSaveStatus("Guardando…", "saving");
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    savedLocally = true;
+  } catch {
+    // IndexedDB sigue disponible como almacenamiento alternativo en muchos navegadores.
+  }
+
+  durableWriteQueue = durableWriteQueue
+    .catch(() => undefined)
+    .then(() => writeIndexedState(snapshot));
+
+  durableWriteQueue.then((savedInDatabase) => {
+    if (revision !== saveRevision) return;
+    if (savedLocally || savedInDatabase) setSaveStatus("Guardado en este dispositivo", "saved");
+    else setSaveStatus("No se pudo guardar. Comprueba el navegador.", "error");
+  }).catch(() => {
+    if (revision !== saveRevision) return;
+    if (savedLocally) setSaveStatus("Guardado en este dispositivo", "saved");
+    else setSaveStatus("No se pudo guardar. Comprueba el navegador.", "error");
+  });
+}
+
+function removeNonMainWeightData(persistChanges = true) {
   const allowedKeys = new Set(routines.flatMap((routine) => routine.sections
     .filter((section) => section.title === "Bloque principal")
     .flatMap((section) => section.items.map(([name]) => itemKey(routine, section, name)))));
@@ -225,7 +408,45 @@ function removeNonMainWeightData() {
     delete state.history[key];
     changed = true;
   }
-  if (changed) saveState();
+  if (changed && persistChanges) saveState();
+  return changed;
+}
+
+async function hydrateDurableState() {
+  try {
+    const record = await readIndexedState();
+    const databaseSavedAt = Number(record?.savedAt || record?.state?._savedAt || 0);
+    const currentSavedAt = Number(state._savedAt || 0);
+
+    if (record?.state && databaseSavedAt > currentSavedAt) {
+      Object.assign(state, normalizeState(record.state));
+      removeNonMainWeightData(false);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
+      } catch {
+        // La copia de IndexedDB ya permite recuperar los datos.
+      }
+      renderTabs();
+      renderMetricCards();
+      renderRoutine();
+      setSaveStatus("Datos recuperados y guardados", "saved");
+      return;
+    }
+  } catch {
+    // Si IndexedDB no está disponible, localStorage continúa funcionando.
+  }
+
+  saveState();
+}
+
+async function requestPersistentStorage() {
+  if (!navigator.storage?.persist) return;
+  try {
+    const alreadyPersistent = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    if (!alreadyPersistent) await navigator.storage.persist();
+  } catch {
+    // Algunos navegadores móviles no ofrecen almacenamiento persistente explícito.
+  }
 }
 
 function localDateKey() {
@@ -348,6 +569,19 @@ function addMetricEntry(metric) {
   state.metrics[metric] = rows;
   saveState();
   renderMetricCards(metric);
+}
+
+function saveMetricWhileTyping(metric, date, rawValue) {
+  const value = normalizeMetricValue(metric, rawValue);
+  if (!date || value === null || String(rawValue).trim() === "") return;
+  const rows = [...(state.metrics[metric] || [])];
+  const existingIndex = rows.findIndex((entry) => entry.date === date);
+  const entry = { date, value };
+  if (existingIndex >= 0) rows[existingIndex] = entry;
+  else rows.push(entry);
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+  state.metrics[metric] = rows;
+  saveState();
 }
 
 function updateMetricDate(metric, originalDate, newDate) {
@@ -601,6 +835,14 @@ metricCards.addEventListener("click", (event) => {
 });
 
 metricCards.addEventListener("change", (event) => {
+  const newValueInput = event.target.closest("[data-metric-new-value]");
+  if (newValueInput) {
+    const metric = newValueInput.dataset.metricNewValue;
+    const date = metricCards.querySelector(`[data-metric-new-date="${metric}"]`)?.value;
+    saveMetricWhileTyping(metric, date, newValueInput.value);
+    renderMetricCards(metric);
+    return;
+  }
   const dateInput = event.target.closest("[data-metric-date]");
   if (dateInput) {
     updateMetricDate(dateInput.dataset.metricDate, dateInput.dataset.originalDate, dateInput.value);
@@ -608,6 +850,14 @@ metricCards.addEventListener("change", (event) => {
   }
   const valueInput = event.target.closest("[data-metric-value]");
   if (valueInput) updateMetricValue(valueInput.dataset.metricValue, valueInput.dataset.metricDateKey, valueInput.value);
+});
+
+metricCards.addEventListener("input", (event) => {
+  const input = event.target.closest("[data-metric-new-value]");
+  if (!input) return;
+  const metric = input.dataset.metricNewValue;
+  const date = metricCards.querySelector(`[data-metric-new-date="${metric}"]`)?.value;
+  saveMetricWhileTyping(metric, date, input.value);
 });
 
 content.addEventListener("input", (event) => {
@@ -668,12 +918,28 @@ function updateConnection() {
 
 window.addEventListener("online", updateConnection);
 window.addEventListener("offline", updateConnection);
+window.addEventListener("pagehide", () => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
+  } catch {
+    // La escritura principal ya se intentó al modificar cada dato.
+  }
+});
 
-removeNonMainWeightData();
+document.addEventListener("pointerdown", requestPersistentStorage, { once: true, capture: true });
+document.querySelector("#downloadBackup").addEventListener("click", downloadBackupFile);
+document.querySelector("#restoreBackup").addEventListener("change", (event) => {
+  restoreBackupFile(event.target.files?.[0]);
+  event.target.value = "";
+});
+
+removeNonMainWeightData(false);
 renderTabs();
 renderMetricCards();
 renderRoutine();
 updateConnection();
+loadBackupStatus();
+hydrateDurableState();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js"));

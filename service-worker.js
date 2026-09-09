@@ -1,9 +1,9 @@
-const CACHE_NAME = "antonio-gym-v6";
+const CACHE_NAME = "antonio-gym-v9";
 const APP_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=6",
-  "./app.js?v=6",
+  "./styles.css?v=9",
+  "./app.js?v=9",
   "./manifest.webmanifest",
   "./icon.svg",
   "./assets/training/antonio-aperturas-contractor.png",
