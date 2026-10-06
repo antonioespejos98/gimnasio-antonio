@@ -8,7 +8,7 @@
     <title>Antonio · Gimnasio</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=9" />
+    <link rel="stylesheet" href="./styles.css?v=12" />
   </head>
   <body>
     <header class="hero">
@@ -51,10 +51,17 @@
           <h2 id="routineTitle"></h2>
           <p id="routineGoal"></p>
         </div>
-        <div class="progress-card" aria-label="Progreso de pesos anotados">
-          <strong id="progressValue">0/0</strong>
-          <span>pesos anotados</span>
-          <div class="progress-track"><i id="progressBar"></i></div>
+        <div class="routine-stats">
+          <div class="progress-card" aria-label="Progreso de pesos anotados">
+            <strong id="progressValue">0/0</strong>
+            <span>pesos anotados</span>
+            <div class="progress-track"><i id="progressBar"></i></div>
+          </div>
+          <div class="weekly-load-card" aria-label="Carga total de la semana">
+            <span>CARGA SEMANAL</span>
+            <strong id="weeklyLoadValue">0 kg</strong>
+            <small id="weeklyLoadDetail">Sin registros esta semana</small>
+          </div>
         </div>
       </section>
 
@@ -89,6 +96,6 @@
     </dialog>
 
     <noscript>Necesitas activar JavaScript para ver y guardar la rutina.</noscript>
-    <script src="./app.js?v=9" defer></script>
+    <script src="./app.js?v=12" defer></script>
   </body>
 </html>

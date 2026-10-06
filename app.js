@@ -90,8 +90,8 @@ const routines = [
     id: "sabado",
     day: "Sábado",
     short: "DÍA 3",
-    title: "Torso",
-    goal: "Pecho · Espalda · Hombros · Brazos",
+    title: "Cuerpo completo",
+    goal: "Torso · Cuádriceps · Isquios · Gemelos",
     sections: [
       {
         title: "Calentamiento",
@@ -103,7 +103,7 @@ const routines = [
       },
       {
         title: "Bloque principal",
-        note: "Trabajo completo de torso",
+        note: "Trabajo completo de torso y piernas",
         items: [
           ["Press de banca plano con barra", "3 × 8 rep · 80 % 1RM", "antonio-press-banca-barra.png", "120 s de descanso entre series."],
           ["Remo con barra", "3 × 8 rep · 80 % 1RM", "antonio-remo-barra.png", "120 s de descanso entre series."],
@@ -111,7 +111,10 @@ const routines = [
           ["Jalón polea al frente (agarre amplio)", "3 × 12 rep · 70 % 1RM", "antonio-jalon-frente-amplio.png", "90 s de descanso entre series."],
           ["Cruces de pie con poleas", "3 × 10 rep · 70 % 1RM", "antonio-cruces-poleas.png", "90 s de descanso entre series."],
           ["Press francés con mancuerna", "3 × 10 rep · 70 % 1RM", "antonio-press-frances-mancuerna.png", "90 s de descanso entre series."],
-          ["Curl de bíceps sentado con mancuernas", "3 × 10 rep · 70 % 1RM", "antonio-curl-biceps-sentado.png", "90 s de descanso entre series."]
+          ["Curl de bíceps sentado con mancuernas", "3 × 10 rep · 70 % 1RM", "antonio-curl-biceps-sentado.png", "90 s de descanso entre series."],
+          ["Prensa de piernas para cuádriceps", "3 × 10 rep · 70 % 1RM", "antonio-prensa-cuadriceps-generado.webp", "90 s de descanso entre series."],
+          ["Curl femoral tumbado para isquios", "3 × 12 rep · 70 % 1RM", "antonio-curl-femoral-generado.webp", "90 s de descanso entre series."],
+          ["Elevaciones de gemelos en prensa", "3 × 15 rep · 70 % 1RM", "antonio-gemelos-prensa-generado.webp", "60 s de descanso entre series."]
         ]
       }
     ]
@@ -180,12 +183,29 @@ function initialMetrics(saved) {
   };
 }
 
+function normalizeExerciseHistory(savedHistory) {
+  if (!savedHistory || typeof savedHistory !== "object") return {};
+  return Object.fromEntries(Object.entries(savedHistory).map(([key, history]) => [
+    key,
+    Array.isArray(history) ? history.map((entry) => {
+      const normalized = { ...entry };
+      const repetitions = entry?.reps ?? entry?.sets;
+      delete normalized.sets;
+      if (repetitions !== undefined && repetitions !== "") normalized.reps = repetitions;
+      return normalized;
+    }) : history
+  ]));
+}
+
 function normalizeState(saved) {
   const savedAt = Number(saved?._savedAt);
   return {
     activeDay: routines.some((routine) => routine.id === saved?.activeDay) ? saved.activeDay : suggestedDay(),
     weights: saved?.weights && typeof saved.weights === "object" ? saved.weights : {},
-    history: saved?.history && typeof saved.history === "object" ? saved.history : {},
+    reps: saved?.reps && typeof saved.reps === "object"
+      ? saved.reps
+      : saved?.sets && typeof saved.sets === "object" ? saved.sets : {},
+    history: normalizeExerciseHistory(saved?.history),
     metrics: initialMetrics(saved),
     _savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0
   };
@@ -403,6 +423,11 @@ function removeNonMainWeightData(persistChanges = true) {
     delete state.weights[key];
     changed = true;
   }
+  for (const key of Object.keys(state.reps)) {
+    if (allowedKeys.has(key)) continue;
+    delete state.reps[key];
+    changed = true;
+  }
   for (const key of Object.keys(state.history)) {
     if (allowedKeys.has(key)) continue;
     delete state.history[key];
@@ -464,6 +489,36 @@ function formatHistoryDate(date) {
 
 function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 }).format(weight);
+}
+
+function currentWeekRange() {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const toKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return { start: toKey(monday), end: toKey(sunday) };
+}
+
+function weeklyLoadSummary() {
+  const { start, end } = currentWeekRange();
+  let total = 0;
+  let records = 0;
+
+  Object.values(state.history).forEach((history) => {
+    if (!Array.isArray(history)) return;
+    history.forEach((entry) => {
+      if (!entry?.date || entry.date < start || entry.date > end) return;
+      const weight = Number(entry.weight);
+      if (!Number.isFinite(weight) || weight < 0) return;
+      const reps = Number.isInteger(Number(entry.reps)) && Number(entry.reps) > 0 ? Number(entry.reps) : 1;
+      total += weight * reps;
+      records += 1;
+    });
+  });
+
+  return { total: Math.round(total * 100) / 100, records };
 }
 
 function formatMetricValue(metric, value) {
@@ -660,7 +715,22 @@ function renderHistory(history, key, openHistoryKey) {
                 aria-label="Fecha del registro de ${escapeHtml(formatWeight(entry.weight))} kg"
               />
             </label>
-            <strong>${escapeHtml(formatWeight(entry.weight))} kg</strong>
+            <strong class="history-weight">${escapeHtml(formatWeight(entry.weight))} kg</strong>
+            <label class="history-reps">
+              <span>REP.</span>
+              <input
+                type="number"
+                min="1"
+                max="999"
+                inputmode="numeric"
+                value="${entry.reps || ""}"
+                placeholder="Rep."
+                data-history-reps
+                data-history-key="${escapeHtml(key)}"
+                data-history-date="${entry.date}"
+                aria-label="Repeticiones del registro de ${escapeHtml(formatWeight(entry.weight))} kg"
+              />
+            </label>
             <button
               class="delete-mark"
               type="button"
@@ -682,11 +752,17 @@ function registerWeight(key) {
   const rawWeight = String(state.weights[key] || "").trim().replace(",", ".");
   const weight = Number(rawWeight);
   if (!rawWeight || !Number.isFinite(weight) || weight < 0) return;
+  const rawReps = String(state.reps[key] || "").trim();
+  const reps = Number(rawReps);
+  if (rawReps && (!Number.isInteger(reps) || reps < 1 || reps > 999)) {
+    window.alert("Las repeticiones deben ser un número entero entre 1 y 999.");
+    return;
+  }
 
   const date = localDateKey();
   const history = Array.isArray(state.history[key]) ? [...state.history[key]] : [];
   const todayIndex = history.findIndex((entry) => entry.date === date);
-  const mark = { date, weight: Math.round(weight * 100) / 100 };
+  const mark = { date, weight: Math.round(weight * 100) / 100, ...(rawReps ? { reps } : {}) };
 
   if (todayIndex >= 0) history[todayIndex] = mark;
   else history.push(mark);
@@ -694,6 +770,31 @@ function registerWeight(key) {
   history.sort((a, b) => a.date.localeCompare(b.date));
   state.history[key] = history;
   state.weights[key] = String(mark.weight);
+  if (rawReps) state.reps[key] = String(reps);
+  else delete state.reps[key];
+  saveState();
+  renderRoutine(key);
+}
+
+function updateHistoryReps(key, date, rawValue) {
+  const normalized = String(rawValue || "").trim();
+  const reps = Number(normalized);
+  if (normalized && (!Number.isInteger(reps) || reps < 1 || reps > 999)) {
+    window.alert("Las repeticiones deben ser un número entero entre 1 y 999.");
+    renderRoutine(key);
+    return;
+  }
+
+  const history = Array.isArray(state.history[key]) ? [...state.history[key]] : [];
+  const entry = history.find((mark) => mark.date === date);
+  if (!entry) return;
+  if (normalized) entry.reps = reps;
+  else delete entry.reps;
+  state.history[key] = history;
+
+  const latest = history[history.length - 1];
+  if (latest?.reps) state.reps[key] = String(latest.reps);
+  else delete state.reps[key];
   saveState();
   renderRoutine(key);
 }
@@ -734,9 +835,12 @@ function deleteHistoryEntry(key, date) {
   if (remaining.length) {
     state.history[key] = remaining;
     state.weights[key] = String(remaining[remaining.length - 1].weight);
+    if (remaining[remaining.length - 1].reps) state.reps[key] = String(remaining[remaining.length - 1].reps);
+    else delete state.reps[key];
   } else {
     delete state.history[key];
     delete state.weights[key];
+    delete state.reps[key];
   }
   saveState();
   renderRoutine(remaining.length ? key : "");
@@ -767,6 +871,7 @@ function renderRoutine(openHistoryKey = "") {
           const tracksWeight = section.title === "Bloque principal";
           const key = tracksWeight ? itemKey(routine, section, name) : "";
           const value = tracksWeight ? state.weights[key] || "" : "";
+          const repsValue = tracksWeight ? state.reps[key] || "" : "";
           const history = tracksWeight && Array.isArray(state.history[key]) ? state.history[key] : [];
           return `
             <article class="exercise-card">
@@ -783,6 +888,10 @@ function renderRoutine(openHistoryKey = "") {
                     <label class="weight-field">
                       <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-weight-key="${escapeHtml(key)}" value="${escapeHtml(value)}" aria-label="Peso usado en ${escapeHtml(name)}" placeholder="Peso usado" />
                       <span>KG</span>
+                    </label>
+                    <label class="reps-field">
+                      <input type="number" min="1" max="999" inputmode="numeric" autocomplete="off" enterkeyhint="done" data-reps-key="${escapeHtml(key)}" value="${escapeHtml(repsValue)}" aria-label="Repeticiones realizadas en ${escapeHtml(name)}" placeholder="Rep." />
+                      <span>REP.</span>
                     </label>
                     <button class="record-weight" type="button" data-record-key="${escapeHtml(key)}" aria-label="Registrar peso de ${escapeHtml(name)}">Registrar</button>
                   </div>
@@ -808,6 +917,11 @@ function updateProgress() {
   const percent = keys.length ? Math.round((filled / keys.length) * 100) : 0;
   document.querySelector("#progressValue").textContent = `${filled}/${keys.length}`;
   document.querySelector("#progressBar").style.width = `${percent}%`;
+  const weekly = weeklyLoadSummary();
+  document.querySelector("#weeklyLoadValue").textContent = `${formatWeight(weekly.total)} kg`;
+  document.querySelector("#weeklyLoadDetail").textContent = weekly.records
+    ? `${weekly.records} ${weekly.records === 1 ? "registro" : "registros"} · peso × rep.`
+    : "Sin registros esta semana";
 }
 
 function selectDay(id) {
@@ -861,21 +975,31 @@ metricCards.addEventListener("input", (event) => {
 });
 
 content.addEventListener("input", (event) => {
-  const input = event.target.closest("[data-weight-key]");
-  if (!input) return;
-  state.weights[input.dataset.weightKey] = input.value;
+  const weightInput = event.target.closest("[data-weight-key]");
+  if (weightInput) state.weights[weightInput.dataset.weightKey] = weightInput.value;
+  const repsInput = event.target.closest("[data-reps-key]");
+  if (repsInput) {
+    if (repsInput.value) state.reps[repsInput.dataset.repsKey] = repsInput.value;
+    else delete state.reps[repsInput.dataset.repsKey];
+  }
+  if (!weightInput && !repsInput) return;
   saveState();
   updateProgress();
 });
 
 content.addEventListener("keydown", (event) => {
-  const input = event.target.closest("[data-weight-key]");
+  const input = event.target.closest("[data-weight-key], [data-reps-key]");
   if (!input || event.key !== "Enter") return;
   event.preventDefault();
-  registerWeight(input.dataset.weightKey);
+  registerWeight(input.dataset.weightKey || input.dataset.repsKey);
 });
 
 content.addEventListener("change", (event) => {
+  const repsInput = event.target.closest("[data-history-reps]");
+  if (repsInput) {
+    updateHistoryReps(repsInput.dataset.historyKey, repsInput.dataset.historyDate, repsInput.value);
+    return;
+  }
   const dateInput = event.target.closest("[data-history-date]");
   if (!dateInput) return;
   updateHistoryDate(dateInput.dataset.historyKey, dateInput.dataset.originalDate, dateInput.value);
