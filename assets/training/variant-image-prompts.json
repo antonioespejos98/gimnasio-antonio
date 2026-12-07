@@ -1,0 +1,31 @@
+{
+  "mode": "Built-in image_gen",
+  "sharedPrompt": "Use case: scientific-educational. Asset type: exercise illustration for an existing Spanish mobile gym app. Primary request: {exercise}. {description} Style: clean realistic 3D fitness manual illustration on a plain white background, adult athletic man with short brown hair, white T-shirt with black raglan short sleeves, black shorts with white side stripe and black athletic shoes, dark grey gym equipment. Landscape composition about 4:3, two equally sized demonstration poses side by side, all body parts and equipment fully inside generous margins. One small grey movement arrow between the panels. Neutral lighting, consistent anatomy with exactly two arms and two legs per person. No text, labels, logos or watermark. Clear accurate exercise depiction, suitable for thumbnail and zoom.",
+  "images": [
+    {
+      "file": "antonio-press-banca-plano-maquina-generado.jpg",
+      "exercise": "Press de banca plano en máquina",
+      "description": "A man lying SUPINE on a fully HORIZONTAL flat bench in a plate-loaded flat chest press machine. Feet planted on the floor, back and head supported. Lever handles above the middle of the chest, hands slightly wider than shoulders. Show the start with elbows bent and the finish pressing vertically above the chest in two side-by-side panels. This is a lying flat machine bench press, NOT a seated chest press, incline press or barbell."
+    },
+    {
+      "file": "antonio-press-inclinado-maquina-generado.jpg",
+      "exercise": "Press inclinado en máquina",
+      "description": "A man on an INCLINED 40-degree backrest of a plate-loaded incline chest press machine, feet planted. Hands on the machine handles near upper chest in start panel, arms pressing diagonally upward and forward in finish panel. Both back and head supported. Show the complete distinct incline chest press machine and bench in both side-by-side panels. NOT a shoulder press, NOT a flat press, no free dumbbells or barbell."
+    },
+    {
+      "file": "antonio-elevaciones-laterales-mancuernas-generado.jpg",
+      "exercise": "Elevaciones laterales con mancuernas",
+      "description": "A standing man doing bilateral DUMBBELL LATERAL RAISES. Two side-by-side panels: start with a dumbbell at each side of the thighs; finish with arms raised outward to the SIDES only to SHOULDER height, elbows slightly bent, dumbbells neutral, upright trunk. Full body and both dumbbells visible in each panel. NOT a front raise, no cables or machines."
+    },
+    {
+      "file": "antonio-curl-biceps-maquina-generado.jpg",
+      "exercise": "Curl de bíceps en máquina",
+      "description": "A seated man doing a BICEPS CURL on a selectorized preacher curl machine. Upper arms and elbows firmly supported on the angled preacher pad, hands grasp the machine's two connected lever handles with palms up, feet on the floor. Two side-by-side panels: start with elbows nearly extended and forearms angled down along pad; finish with elbows flexed and handles near shoulders, upper arms stay on pad. Show the complete compact machine including weight stack, seat, preacher pad and pivot in both panels. No free dumbbells or barbell."
+    },
+    {
+      "file": "antonio-press-militar-maquina-generado.jpg",
+      "exercise": "Press militar en máquina",
+      "description": "A man SEATED upright with back against a nearly VERTICAL supported backrest in a selectorized shoulder press machine. Two side-by-side panels: start with elbows bent, handles at shoulder level either side of head; finish pressing the machine handles OVERHEAD until arms nearly extended. Feet planted on floor, complete shoulder press machine visible including seat and weight stack in each panel. NOT a chest press, no barbell or dumbbells."
+    }
+  ]
+}

@@ -8,12 +8,12 @@
     <title>Antonio · Gimnasio</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css?v=12" />
+    <link rel="stylesheet" href="./styles.css?v=15" />
   </head>
   <body>
     <header class="hero">
       <div class="hero__bar">
-        <a class="brand" href="./" aria-label="Inicio de Antonio Gimnasio">
+        <a class="brand" href="./index.html" aria-label="Inicio de Antonio Gimnasio">
           <span class="brand__icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" role="img">
               <path d="M7 19v10m5-15v20m24-15v10m-5-15v20M12 24h24" />
@@ -57,8 +57,8 @@
             <span>pesos anotados</span>
             <div class="progress-track"><i id="progressBar"></i></div>
           </div>
-          <div class="weekly-load-card" aria-label="Carga total de la semana">
-            <span>CARGA SEMANAL</span>
+          <div class="weekly-load-card" aria-label="Peso total de la semana">
+            <span>PESO TOTAL SEMANAL</span>
             <strong id="weeklyLoadValue">0 kg</strong>
             <small id="weeklyLoadDetail">Sin registros esta semana</small>
           </div>
@@ -70,8 +70,9 @@
       <aside class="save-note">
         <span aria-hidden="true">✓</span>
         <div class="save-note__body">
-          <strong>Guardado automático reforzado</strong>
-          <p>Los datos se guardan al escribir y se conserva una segunda copia en el navegador. Pulsa “Registrar” para abrir la marca de hoy en el historial del ejercicio.</p>
+          <strong>Guardado automático en este dispositivo</strong>
+          <p>Tus registros se guardan al escribir. Pulsa “Registrar” para guardar la marca de hoy en el historial del ejercicio.</p>
+          <div id="gymDiskControls"></div>
           <div class="backup-actions" aria-label="Copias de seguridad">
             <button type="button" id="downloadBackup">Descargar copia</button>
             <label>
@@ -96,6 +97,7 @@
     </dialog>
 
     <noscript>Necesitas activar JavaScript para ver y guardar la rutina.</noscript>
-    <script src="./app.js?v=12" defer></script>
+    <script src="./storage.js?v=18"></script>
+    <script src="./app.js?v=19" defer></script>
   </body>
 </html>

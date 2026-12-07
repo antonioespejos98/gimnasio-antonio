@@ -165,6 +165,20 @@ main { padding: 0 18px 70px; }
 
 .exercise-grid { display: grid; gap: 14px; }
 
+.exercise-slot { min-width: 0; }
+.variant-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 5px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.variant-nav button { flex: 0 0 44px; height: 44px; padding: 0; border: 1px solid rgba(185, 239, 87, 0.25); border-radius: 10px; color: var(--green); background: var(--green-wash); cursor: pointer; font-size: 1.65rem; line-height: 1; }
+.variant-nav button:disabled { opacity: 0.25; cursor: default; }
+.variant-nav button:focus-visible, .exercise-variants:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.variant-nav p { display: grid; flex: 1; gap: 2px; min-width: 0; margin: 0; text-align: center; }
+.variant-nav p span { color: var(--muted); font-size: 0.67rem; }
+.variant-nav p strong { color: var(--green); font-size: 0.75rem; }
+.exercise-variants { display: flex; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; }
+.exercise-variants::-webkit-scrollbar { display: none; }
+.exercise-variants > .exercise-card { flex: 0 0 100%; box-sizing: border-box; grid-template-columns: 1fr; scroll-snap-align: start; scroll-snap-stop: always; }
+.exercise-variants .exercise-image { height: 200px; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+.exercise-variants .exercise-image img { object-fit: contain; }
+
 .exercise-card {
   display: grid;
   grid-template-columns: 118px minmax(0, 1fr);
@@ -196,6 +210,20 @@ main { padding: 0 18px 70px; }
 .record-weight { grid-column: 1 / -1; min-height: 42px; padding: 0 11px; border: 0; border-radius: 11px; color: #11160f; background: var(--green); cursor: pointer; font-size: 0.7rem; font-weight: 900; }
 .record-weight:active { transform: translateY(1px); }
 .record-weight:focus-visible { outline: 3px solid rgba(185, 239, 87, 0.4); outline-offset: 2px; }
+.one-rep-max { margin-top: 10px; padding: 11px; border: 1px solid rgba(185, 239, 87, 0.18); border-radius: 11px; background: var(--green-wash); }
+.one-rep-max__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.one-rep-max__head > span { color: var(--muted); font-size: 0.68rem; font-weight: 800; }
+.one-rep-max__head > strong { color: var(--green); font-size: 1.15rem; }
+.one-rep-max__head small { font-size: 0.7rem; }
+.one-rep-max__loads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 9px; }
+.one-rep-max__loads > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; padding: 7px; border-radius: 7px; background: rgba(0, 0, 0, 0.18); }
+.one-rep-max__loads span { color: var(--muted); font-size: 0.63rem; font-weight: 800; }
+.one-rep-max__loads strong { color: var(--text); font-size: 0.75rem; overflow-wrap: anywhere; }
+.one-rep-max p { margin: 5px 0 0; color: var(--muted); font-size: 0.66rem; line-height: 1.5; overflow-wrap: anywhere; }
+.one-rep-max .one-rep-max__notice { color: #e6ca8c; }
+.one-rep-max__help { margin-top: 7px; }
+.one-rep-max__help summary { width: fit-content; padding-block: 5px; color: var(--green); cursor: pointer; font-size: 0.65rem; }
+.one-rep-max__help summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .history-empty { margin: 8px 2px 0; color: #6f7872; font-size: 0.68rem; }
 .weight-history { margin-top: 8px; border-top: 1px solid var(--line); }
 .weight-history summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 2px 2px; color: var(--muted); cursor: pointer; font-size: 0.7rem; font-weight: 800; list-style: none; }
@@ -290,3 +318,8 @@ noscript { display: block; padding: 20px; color: white; background: #9d3d37; tex
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+#gymDiskControls { margin: 16px 0; }
+#gymDiskControls .disk-controls { display: grid; gap: 8px; }
+#gymDiskControls button { padding: 10px 14px; border: 1px solid #536957; border-radius: 8px; background: #223629; color: #e8f3e9; cursor: pointer; }
+#gymDiskControls span, #gymDiskControls small { line-height: 1.6; }
+#gymDiskControls [data-error="true"] { color: #cb713d; }

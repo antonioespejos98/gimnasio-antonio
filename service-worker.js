@@ -1,9 +1,11 @@
-const CACHE_NAME = "antonio-gym-v12";
+const CACHE_NAME = "antonio-gym-v19";
+// Precache every alternative illustration so swiping also works offline.
 const APP_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=12",
-  "./app.js?v=12",
+  "./styles.css?v=15",
+  "./storage.js?v=18",
+  "./app.js?v=19",
   "./manifest.webmanifest",
   "./icon.svg",
   "./assets/training/antonio-aperturas-contractor.png",
@@ -34,7 +36,12 @@ const APP_FILES = [
   "./assets/training/antonio-remo-sentado-polea-baja.png",
   "./assets/training/antonio-remo-suspension.png",
   "./assets/training/antonio-rotadores-goma-generado.webp",
-  "./assets/training/antonio-triceps-unilateral-tras-nuca-generado.webp"
+  "./assets/training/antonio-triceps-unilateral-tras-nuca-generado.webp",
+  "./assets/training/antonio-press-banca-plano-maquina-generado.jpg",
+  "./assets/training/antonio-press-inclinado-maquina-generado.jpg",
+  "./assets/training/antonio-elevaciones-laterales-mancuernas-generado.jpg",
+  "./assets/training/antonio-curl-biceps-maquina-generado.jpg",
+  "./assets/training/antonio-press-militar-maquina-generado.jpg"
 ];
 
 self.addEventListener("install", (event) => {

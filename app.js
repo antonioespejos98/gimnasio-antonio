@@ -121,6 +121,21 @@ const routines = [
   }
 ];
 
+// Alternatives share a routine slot, but keep the name-based storage key of
+// each exercise. Existing keys must never change when adding a variation.
+const exerciseAlternatives = {
+  "Press de banca plano con barra": [["Press de banca plano en máquina", "antonio-press-banca-plano-maquina-generado.jpg"]],
+  "Press inclinado con mancuernas": [["Press inclinado en máquina", "antonio-press-inclinado-maquina-generado.jpg"]],
+  "Elevaciones laterales con polea baja": [["Elevaciones laterales con mancuernas", "antonio-elevaciones-laterales-mancuernas-generado.jpg"]],
+  "Curl de bíceps con barra": [["Curl de bíceps en máquina", "antonio-curl-biceps-maquina-generado.jpg"]],
+  "Press militar de pie": [["Press militar en máquina", "antonio-press-militar-maquina-generado.jpg"]],
+  "Curl de bíceps sentado con mancuernas": [["Curl de bíceps en máquina", "antonio-curl-biceps-maquina-generado.jpg"]]
+};
+
+function exerciseVariants(item) {
+  return [item, ...(exerciseAlternatives[item[0]] || []).map(([name, image]) => [name, item[1], image, item[3]])];
+}
+
 const metricConfig = {
   weight: {
     title: "Peso corporal",
@@ -141,7 +156,7 @@ const metricConfig = {
 };
 
 const metricSeed = {
-  weight: [{ date: "2026-07-21", value: 75 }],
+  weight: [{ date: "2026-07-21", value: 75 }, { date: "2026-10-11", value: 80.5 }],
   pushups: [{ date: "2026-07-21", value: 30 }]
 };
 
@@ -158,18 +173,21 @@ function cleanMetricRows(rows, fallback) {
 }
 
 function initialMetrics(saved) {
+  const confirmedWeight = (rows, version) => Number(version || 0) >= 1 ? rows : [...rows.filter((row) => row.date !== "2026-10-11"), { date: "2026-10-11", value: 80.5 }].sort((a, b) => a.date.localeCompare(b.date));
   if (saved?.metrics && Array.isArray(saved.metrics.weight) && Array.isArray(saved.metrics.pushups)) {
     return {
-      weight: cleanMetricRows(saved.metrics.weight, []),
+      reportedWeightVersion: 1,
+      weight: confirmedWeight(cleanMetricRows(saved.metrics.weight, []), saved.metrics.reportedWeightVersion),
       pushups: cleanMetricRows(saved.metrics.pushups, [])
     };
   }
 
   try {
-    const manager = JSON.parse(localStorage.getItem(MANAGER_STORAGE_KEY));
+    const manager = JSON.parse(managerStorage.getItem(MANAGER_STORAGE_KEY));
     if (manager?.muscle && Array.isArray(manager.muscle.weight) && Array.isArray(manager.muscle.pushups)) {
       return {
-        weight: cleanMetricRows(manager.muscle.weight, metricSeed.weight),
+        reportedWeightVersion: 1,
+        weight: confirmedWeight(cleanMetricRows(manager.muscle.weight, metricSeed.weight), manager.muscle.reportedWeightVersion),
         pushups: cleanMetricRows(manager.muscle.pushups, metricSeed.pushups)
       };
     }
@@ -178,6 +196,7 @@ function initialMetrics(saved) {
   }
 
   return {
+    reportedWeightVersion: 1,
     weight: cleanMetricRows(metricSeed.weight, []),
     pushups: cleanMetricRows(metricSeed.pushups, [])
   };
@@ -206,6 +225,7 @@ function normalizeState(saved) {
       ? saved.reps
       : saved?.sets && typeof saved.sets === "object" ? saved.sets : {},
     history: normalizeExerciseHistory(saved?.history),
+    activeVariants: saved?.activeVariants && typeof saved.activeVariants === "object" ? { ...saved.activeVariants } : {},
     metrics: initialMetrics(saved),
     _savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0
   };
@@ -213,7 +233,7 @@ function normalizeState(saved) {
 
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(managerStorage.getItem(STORAGE_KEY));
     return normalizeState(saved);
   } catch {
     return normalizeState(null);
@@ -319,7 +339,7 @@ function setBackupStatus(message, status = "saved") {
 
 function loadBackupStatus() {
   try {
-    const moment = localStorage.getItem(LAST_BACKUP_KEY);
+    const moment = managerStorage.getItem(LAST_BACKUP_KEY);
     const formatted = formatBackupMoment(moment);
     if (formatted) setBackupStatus(`Última copia descargada: ${formatted}`);
   } catch {
@@ -329,6 +349,11 @@ function loadBackupStatus() {
 
 function downloadBackupFile() {
   saveState();
+  if (window.managerDesktop) {
+    try { window.managerDesktop.saveBackup('gym'); setBackupStatus('Copia guardada en datos/copias-manuales.'); }
+    catch (error) { setBackupStatus(`No se pudo guardar la copia: ${error.message}`, 'error'); }
+    return;
+  }
   const createdAt = new Date().toISOString();
   const payload = {
     format: BACKUP_FORMAT,
@@ -347,7 +372,7 @@ function downloadBackupFile() {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
   try {
-    localStorage.setItem(LAST_BACKUP_KEY, createdAt);
+    managerStorage.setItem(LAST_BACKUP_KEY, createdAt);
   } catch {
     // La descarga ya contiene todos los datos aunque no se recuerde su fecha.
   }
@@ -391,12 +416,16 @@ function saveState() {
   setSaveStatus("Guardando…", "saving");
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    managerStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
     savedLocally = true;
   } catch {
     // IndexedDB sigue disponible como almacenamiento alternativo en muchos navegadores.
   }
 
+  if (window.managerDisk) {
+    managerDisk.queue.then((saved) => setSaveStatus(saved ? "Guardado en el archivo de datos" : "Pendiente de guardar en disco", saved ? "saved" : "error"));
+    return;
+  }
   durableWriteQueue = durableWriteQueue
     .catch(() => undefined)
     .then(() => writeIndexedState(snapshot));
@@ -415,7 +444,8 @@ function saveState() {
 function removeNonMainWeightData(persistChanges = true) {
   const allowedKeys = new Set(routines.flatMap((routine) => routine.sections
     .filter((section) => section.title === "Bloque principal")
-    .flatMap((section) => section.items.map(([name]) => itemKey(routine, section, name)))));
+    .flatMap((section) => section.items.flatMap((item) => exerciseVariants(item)
+      .map(([name]) => itemKey(routine, section, name))))));
   let changed = false;
 
   for (const key of Object.keys(state.weights)) {
@@ -447,7 +477,7 @@ async function hydrateDurableState() {
       Object.assign(state, normalizeState(record.state));
       removeNonMainWeightData(false);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
+        managerStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
       } catch {
         // La copia de IndexedDB ya permite recuperar los datos.
       }
@@ -683,6 +713,56 @@ function deleteMetricEntry(metric, date) {
   renderMetricCards(metric);
 }
 
+// Epley applies to repetitions in one set, not the sum of several sets.
+function estimateOneRepMax(weight, reps) {
+  const load = Number(weight);
+  const repetitions = Number(reps);
+  if (!Number.isFinite(load) || load <= 0 || !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 15) return null;
+  const estimate = repetitions === 1 ? load : load * (1 + repetitions / 30);
+  return Number.isFinite(estimate) ? estimate : null;
+}
+
+function renderOneRepMax(history, name) {
+  // Imported histories may not be sorted. Always use the latest date, even
+  // when that record is incomplete; an older estimate would be misleading.
+  const latest = history.reduce((last, entry) => !last || entry.date > last.date ? entry : last, null);
+  const estimate = latest ? estimateOneRepMax(latest.weight, latest.reps) : null;
+  const roundedLoad = (load) => escapeHtml(formatWeight(Math.round(load * 10) / 10));
+  const bodyweightExercise = /^(Fondos|Dominadas)\b/.test(name);
+  let detail = "Registra el peso y las repeticiones de una serie.";
+  if (latest) {
+    const date = formatHistoryDate(latest.date);
+    if (!Number.isFinite(Number(latest.weight)) || Number(latest.weight) <= 0) {
+      detail = `${date} · Añade un peso mayor que 0 kg para estimarlo.`;
+    } else if (estimate === null) {
+      detail = `${date} · Completa el último registro con 1–15 repeticiones de una serie.`;
+    } else {
+      detail = `${date} · ${formatWeight(latest.weight)} kg × ${latest.reps} rep.`;
+    }
+  }
+  return `
+    <div class="one-rep-max" aria-label="1RM estimado de ${escapeHtml(name)}">
+      <div class="one-rep-max__head">
+        <span>1RM estimado</span>
+        <strong>${estimate === null ? "—" : `≈ ${roundedLoad(estimate)} <small>kg</small>`}</strong>
+      </div>
+      <p>${escapeHtml(detail)}</p>
+      ${estimate === null ? "" : `
+        <div class="one-rep-max__loads" aria-label="Porcentajes aproximados del 1RM">
+          <div><span>70 %</span><strong>≈ ${roundedLoad(estimate * 0.7)} kg</strong></div>
+          <div><span>80 %</span><strong>≈ ${roundedLoad(estimate * 0.8)} kg</strong></div>
+        </div>
+      `}
+      ${estimate !== null && Number(latest.reps) > 10 ? `<p class="one-rep-max__notice">Menor precisión con más de 10 repeticiones.</p>` : ""}
+      ${bodyweightExercise ? `<p class="one-rep-max__notice">Solo válido si los kg anotados son el peso corporal + lastre, sin asistencia.</p>` : ""}
+      <details class="one-rep-max__help">
+        <summary>Cómo se calcula</summary>
+        <p>Máximo aproximado para una repetición. Fórmula de Epley: peso × (1 + repeticiones / 30). Con 1 repetición se usa el peso registrado. Se calcula con el último registro por fecha y con las repeticiones de una sola serie cercana al fallo; si te quedaban repeticiones, puede subestimar tu máximo. En mancuernas, el resultado es por mancuerna si anotas el peso de una sola.</p>
+      </details>
+    </div>
+  `;
+}
+
 function renderHistory(history, key, openHistoryKey) {
   if (!history.length) return `<p class="history-empty">Sin marcas todavía</p>`;
 
@@ -867,14 +947,19 @@ function renderRoutine(openHistoryKey = "") {
         <div><h3>${escapeHtml(section.title)}</h3><p>${escapeHtml(section.note)}</p></div>
       </div>
       <div class="exercise-grid">
-        ${section.items.map(([name, dose, image, cue]) => {
+        ${section.items.map((item) => {
+          const variants = section.title === "Bloque principal" ? exerciseVariants(item) : [item];
+          const groupKey = itemKey(routine, section, item[0]);
+          const selected = Number.isInteger(state.activeVariants[groupKey])
+            ? Math.max(0, Math.min(variants.length - 1, state.activeVariants[groupKey])) : 0;
+          const cards = variants.map(([name, dose, image, cue], index) => {
           const tracksWeight = section.title === "Bloque principal";
           const key = tracksWeight ? itemKey(routine, section, name) : "";
           const value = tracksWeight ? state.weights[key] || "" : "";
           const repsValue = tracksWeight ? state.reps[key] || "" : "";
           const history = tracksWeight && Array.isArray(state.history[key]) ? state.history[key] : [];
           return `
-            <article class="exercise-card">
+            <article class="exercise-card"${variants.length > 1 ? ` data-variant-index="${index}"${index !== selected ? ' inert aria-hidden="true"' : ""}` : ""}>
               <button class="exercise-image" type="button" data-image="${ASSET}${escapeHtml(image)}" data-title="${escapeHtml(name)}" aria-label="Ampliar imagen de ${escapeHtml(name)}">
                 <img src="${ASSET}${escapeHtml(image)}" alt="Demostración de ${escapeHtml(name)}" loading="lazy" />
                 <span aria-hidden="true">↗</span>
@@ -895,27 +980,98 @@ function renderRoutine(openHistoryKey = "") {
                     </label>
                     <button class="record-weight" type="button" data-record-key="${escapeHtml(key)}" aria-label="Registrar peso de ${escapeHtml(name)}">Registrar</button>
                   </div>
+                  ${renderOneRepMax(history, name)}
                   ${renderHistory(history, key, openHistoryKey)}
                 ` : ""}
               </div>
             </article>
+          `;
+          }).join("");
+          if (variants.length === 1) return cards;
+          return `
+            <div class="exercise-slot" data-variant-group="${escapeHtml(groupKey)}" data-active-index="${selected}">
+              <div class="variant-nav">
+                <button type="button" data-variant-step="-1" aria-label="Variante anterior de ${escapeHtml(item[0])}"${selected === 0 ? " disabled" : ""}>‹</button>
+                <p><span>Desliza para cambiar</span><strong data-variant-status aria-live="polite" aria-atomic="true">${selected + 1} / ${variants.length}</strong></p>
+                <button type="button" data-variant-step="1" aria-label="Variante siguiente de ${escapeHtml(item[0])}"${selected === variants.length - 1 ? " disabled" : ""}>›</button>
+              </div>
+              <div class="exercise-variants" role="group" aria-roledescription="carrusel" aria-label="Alternativas de ${escapeHtml(item[0])}" tabindex="0">${cards}</div>
+            </div>
           `;
         }).join("")}
       </div>
     </section>
   `).join("");
 
+  content.querySelectorAll("[data-variant-group]").forEach((group) => {
+    const track = group.querySelector(".exercise-variants");
+    track.scrollLeft = Number(group.dataset.activeIndex) * track.clientWidth;
+  });
   updateProgress();
+}
+
+function updateVariantSelection(track) {
+  if (!track.isConnected || !track.clientWidth) return;
+  const group = track.closest("[data-variant-group]");
+  const cards = [...track.children];
+  const index = Math.max(0, Math.min(cards.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+  group.dataset.activeIndex = String(index);
+  cards.forEach((card, cardIndex) => {
+    card.inert = cardIndex !== index;
+    if (cardIndex !== index) card.setAttribute("aria-hidden", "true");
+    else card.removeAttribute("aria-hidden");
+  });
+  group.querySelector("[data-variant-status]").textContent = `${index + 1} / ${cards.length}`;
+  group.querySelector('[data-variant-step="-1"]').disabled = index === 0;
+  group.querySelector('[data-variant-step="1"]').disabled = index === cards.length - 1;
+  if (state.activeVariants[group.dataset.variantGroup] !== index) {
+    state.activeVariants[group.dataset.variantGroup] = index;
+    saveState();
+  }
+}
+
+function moveVariant(group, step) {
+  const track = group.querySelector(".exercise-variants");
+  const index = Math.max(0, Math.min(track.children.length - 1, Number(group.dataset.activeIndex) + step));
+  track.scrollTo({ left: index * track.clientWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
+// Native scrolling preserves vertical page gestures and supports touch swipes.
+// A debounce also covers browsers without the scrollend event.
+const variantScrollTimers = new WeakMap();
+content.addEventListener("scroll", (event) => {
+  const track = event.target;
+  if (!track.matches?.(".exercise-variants")) return;
+  window.clearTimeout(variantScrollTimers.get(track));
+  variantScrollTimers.set(track, window.setTimeout(() => updateVariantSelection(track), 140));
+}, true);
+content.addEventListener("scrollend", (event) => {
+  if (!event.target.matches?.(".exercise-variants")) return;
+  window.clearTimeout(variantScrollTimers.get(event.target));
+  updateVariantSelection(event.target);
+}, true);
+
+if ("ResizeObserver" in window) {
+  let previousWidth = 0;
+  new ResizeObserver(() => {
+    const width = content.clientWidth;
+    if (width === previousWidth) return;
+    previousWidth = width;
+    content.querySelectorAll("[data-variant-group]").forEach((group) => {
+      const track = group.querySelector(".exercise-variants");
+      track.scrollLeft = Number(group.dataset.activeIndex) * track.clientWidth;
+    });
+  }).observe(content);
 }
 
 function updateProgress() {
   const routine = routines.find((entry) => entry.id === state.activeDay) || routines[0];
-  const keys = routine.sections
+  const slots = routine.sections
     .filter((section) => section.title === "Bloque principal")
-    .flatMap((section) => section.items.map(([name]) => itemKey(routine, section, name)));
-  const filled = keys.filter((key) => String(state.weights[key] || "").trim()).length;
-  const percent = keys.length ? Math.round((filled / keys.length) * 100) : 0;
-  document.querySelector("#progressValue").textContent = `${filled}/${keys.length}`;
+    .flatMap((section) => section.items.map((item) => exerciseVariants(item).map(([name]) => itemKey(routine, section, name))));
+  const filled = slots.filter((keys) => keys.some((key) => String(state.weights[key] || "").trim())).length;
+  const percent = slots.length ? Math.round((filled / slots.length) * 100) : 0;
+  document.querySelector("#progressValue").textContent = `${filled}/${slots.length}`;
   document.querySelector("#progressBar").style.width = `${percent}%`;
   const weekly = weeklyLoadSummary();
   document.querySelector("#weeklyLoadValue").textContent = `${formatWeight(weekly.total)} kg`;
@@ -988,6 +1144,11 @@ content.addEventListener("input", (event) => {
 });
 
 content.addEventListener("keydown", (event) => {
+  if (event.target.matches(".exercise-variants") && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    moveVariant(event.target.closest("[data-variant-group]"), event.key === "ArrowRight" ? 1 : -1);
+    return;
+  }
   const input = event.target.closest("[data-weight-key], [data-reps-key]");
   if (!input || event.key !== "Enter") return;
   event.preventDefault();
@@ -1006,6 +1167,11 @@ content.addEventListener("change", (event) => {
 });
 
 content.addEventListener("click", (event) => {
+  const variantButton = event.target.closest("[data-variant-step]");
+  if (variantButton) {
+    moveVariant(variantButton.closest("[data-variant-group]"), Number(variantButton.dataset.variantStep));
+    return;
+  }
   const deleteButton = event.target.closest("[data-delete-history]");
   if (deleteButton) {
     deleteHistoryEntry(deleteButton.dataset.historyKey, deleteButton.dataset.historyDate);
@@ -1042,9 +1208,26 @@ function updateConnection() {
 
 window.addEventListener("online", updateConnection);
 window.addEventListener("offline", updateConnection);
-window.addEventListener("pagehide", () => {
+function syncExternalGymState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
+    const incoming = JSON.parse(managerStorage.getItem(STORAGE_KEY));
+    if (!incoming || Number(incoming._savedAt || 0) <= Number(state._savedAt || 0)) return;
+    Object.assign(state, normalizeState(incoming));
+    const snapshot = stateSnapshot();
+    durableWriteQueue = window.managerDisk ? managerDisk.queue : durableWriteQueue.catch(() => undefined).then(() => writeIndexedState(snapshot));
+    durableWriteQueue.catch(() => undefined);
+    setSaveStatus("Guardado en este dispositivo", "saved");
+    renderTabs();
+    renderMetricCards();
+    renderRoutine();
+  } catch { /* Keep the current state if the external copy cannot be read. */ }
+}
+window.addEventListener("storage", (event) => { if (event.key === STORAGE_KEY) syncExternalGymState(); });
+window.addEventListener("focus", syncExternalGymState);
+window.addEventListener("pagehide", () => {
+  syncExternalGymState();
+  try {
+    managerStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
   } catch {
     // La escritura principal ya se intentó al modificar cada dato.
   }
@@ -1057,14 +1240,35 @@ document.querySelector("#restoreBackup").addEventListener("change", (event) => {
   event.target.value = "";
 });
 
-removeNonMainWeightData(false);
-renderTabs();
-renderMetricCards();
-renderRoutine();
-updateConnection();
-loadBackupStatus();
-hydrateDurableState();
+function renderGymDisk() {
+  Object.assign(state, normalizeState(JSON.parse(managerStorage.getItem(STORAGE_KEY))));
+  removeNonMainWeightData(false);
+  renderTabs(); renderMetricCards(); renderRoutine(); updateConnection(); loadBackupStatus();
+  if (typeof managerDiskControls === "function") {
+    document.querySelector("#gymDiskControls").innerHTML = managerDiskControls(); bindManagerDiskEvents();
+  }
+}
+window.managerDiskReload = renderGymDisk;
+if (typeof managerDiskBoot === "function") void managerDiskBoot(renderGymDisk);
+else {
+  renderGymDisk();
+  void hydrateDurableState();
+}
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js"));
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
+
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("./service-worker.js?v=19", { updateViaCache: "none" });
+      await registration.update();
+    } catch {
+      // La app continúa funcionando online aunque el navegador no permita instalarla.
+    }
+  });
 }

@@ -2,6 +2,8 @@
 
 Aplicación web móvil independiente con las rutinas de martes, jueves y sábado.
 
+Esta carpeta es autosuficiente: no necesita archivos de la carpeta del Manager. Para actualizar una publicación existente, reemplaza sus archivos en el mismo repositorio y ubicación, conservando la dirección de la app. Las claves de almacenamiento e IndexedDB se mantienen para conservar los registros del móvil.
+
 ## Qué incluye
 
 - Las tres rutinas completas con imágenes, incluido el trabajo de cuádriceps, isquios y gemelos del sábado.
@@ -10,6 +12,13 @@ Aplicación web móvil independiente con las rutinas de martes, jueves y sábado
 - Importación inicial de los registros del Manager cuando ambas aplicaciones se abren en el mismo navegador y dominio.
 - Un campo para anotar el peso en cada ejercicio del bloque principal (no aparece en calentamientos ni estiramientos).
 - Un campo opcional para indicar las repeticiones realizadas en cada ejercicio.
+- Alternativas en la misma fila: desliza horizontalmente o usa las flechas para cambiar de ejercicio. También puedes enfocar el carrusel y usar las flechas del teclado.
+- Cada variante tiene pesos, repeticiones, historial y 1RM propios. Se recuerda la última variante seleccionada; el curl en máquina del jueves y el del sábado mantienen registros separados.
+- Variantes añadidas: banca plana en máquina, press inclinado en máquina, elevaciones laterales con mancuernas, curl de bíceps en máquina y press militar en máquina, con ilustraciones nuevas disponibles sin conexión. Heredan las series, repeticiones y descansos de su ejercicio original.
+- El progreso cuenta cada fila una sola vez si alguna de sus variantes tiene peso anotado; la carga semanal suma todos los registros realizados, incluidas las alternativas.
+- 1RM estimado visible en cada ejercicio del bloque principal a partir del último registro por fecha: fórmula de Epley `peso × (1 + repeticiones / 30)`, redondeada a una décima; con una repetición se muestra el peso registrado.
+- Cargas aproximadas del 70 % y 80 % del 1RM junto a cada estimación, redondeadas a una décima de kg a partir del cálculo sin redondear.
+- Para estimar el 1RM se necesita un peso positivo y entre 1 y 15 repeticiones de una sola serie cercana al fallo. Si faltan datos en el último registro, se pide completarlos en el historial. Con más de 10 repeticiones se indica menor precisión. El resultado conserva el criterio del peso anotado (por mancuerna o total); en fondos y dominadas solo es válido si se anota peso corporal más lastre, sin asistencia.
 - Cálculo de carga semanal como suma de `peso × repeticiones` entre lunes y domingo; sin repeticiones indicadas, el registro cuenta una vez.
 - Un historial fechado para esos ejercicios: cada día puedes registrar o actualizar una marca y ver la diferencia respecto a la primera.
 - Edición de fechas y borrado confirmado de marcas por si necesitas corregir el historial.
@@ -20,6 +29,7 @@ Aplicación web móvil independiente con las rutinas de martes, jueves y sábado
 - Restauración de la copia JSON en el mismo móvil, otro navegador o un dispositivo nuevo.
 - Instalación como aplicación desde el navegador del móvil.
 - Funcionamiento sin conexión después de la primera visita.
+- Actualización automática de la aplicación instalada cuando se publica una versión nueva.
 - Rutas relativas compatibles con GitHub Pages, incluso si se publica dentro de un subdirectorio.
 
 ## Publicar en GitHub Pages
