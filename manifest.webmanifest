@@ -1,7 +1,7 @@
 {
   "name": "Antonio · Gimnasio",
   "short_name": "Antonio Gym",
-  "description": "Rutinas de gimnasio de martes, jueves y sábado.",
+  "description": "Rutinas de gimnasio de martes, jueves, viernes y sábado.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

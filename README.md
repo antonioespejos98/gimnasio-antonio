@@ -1,12 +1,14 @@
 # Antonio · Gimnasio
 
-Aplicación web móvil independiente con las rutinas de martes, jueves y sábado.
+Aplicación web móvil independiente con las rutinas de martes, jueves, viernes y sábado.
 
 Esta carpeta es autosuficiente: no necesita archivos de la carpeta del Manager. Para actualizar una publicación existente, reemplaza sus archivos en el mismo repositorio y ubicación, conservando la dirección de la app. Las claves de almacenamiento e IndexedDB se mantienen para conservar los registros del móvil.
 
 ## Qué incluye
 
-- Las tres rutinas completas con imágenes, incluido el trabajo de cuádriceps, isquios y gemelos del sábado.
+- Cuatro rutinas completas con imágenes: empuje el martes, tirón el jueves, piernas el viernes y torso el sábado.
+- El viernes reúne prensa para cuádriceps, curl femoral, gemelos, aductores en máquina y patada de glúteo. Los tres ejercicios trasladados desde el sábado conservan sus identificadores de almacenamiento originales, pesos, repeticiones e historiales, también al restaurar copias antiguas.
+- Patada de glúteo en máquina y en polea como variantes deslizables con registros independientes e imágenes propias. Los ejercicios nuevos tienen 3 series de 12 repeticiones (por pierna en las patadas), 70 % del 1RM y 90 segundos de descanso.
 - Registro de peso corporal y flexiones máximas, con resumen y gráfica de evolución.
 - Historial de peso y flexiones con fecha y valor editables, además de borrado confirmado.
 - Importación inicial de los registros del Manager cuando ambas aplicaciones se abren en el mismo navegador y dominio.

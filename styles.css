@@ -66,7 +66,7 @@ main { padding: 0 18px 70px; }
   z-index: 20;
   top: 10px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px;
   margin-top: -22px;
   padding: 7px;
@@ -78,14 +78,16 @@ main { padding: 0 18px 70px; }
 }
 
 .day-tab {
+  min-width: 0;
   min-height: 52px;
-  padding: 8px 10px;
+  padding: 8px 4px;
   border: 0;
   border-radius: 12px;
   color: var(--muted);
   background: transparent;
   cursor: pointer;
   font-weight: 800;
+  font-size: 0.82rem;
 }
 .day-tab small { display: block; margin-top: 2px; color: inherit; font-size: 0.64rem; font-weight: 650; opacity: 0.74; }
 .day-tab[aria-selected="true"] { color: #12170f; background: var(--green); }
@@ -176,8 +178,9 @@ main { padding: 0 18px 70px; }
 .exercise-variants { display: flex; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; }
 .exercise-variants::-webkit-scrollbar { display: none; }
 .exercise-variants > .exercise-card { flex: 0 0 100%; box-sizing: border-box; grid-template-columns: 1fr; scroll-snap-align: start; scroll-snap-stop: always; }
-.exercise-variants .exercise-image { height: 200px; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
-.exercise-variants .exercise-image img { object-fit: contain; }
+.exercise-card.exercise-card--illustrated { grid-template-columns: 1fr; }
+.exercise-variants .exercise-image, .exercise-card--illustrated .exercise-image { height: 200px; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+.exercise-variants .exercise-image img, .exercise-card--illustrated .exercise-image img { object-fit: contain; }
 
 .exercise-card {
   display: grid;

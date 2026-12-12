@@ -87,11 +87,31 @@ const routines = [
     ]
   },
   {
+    id: "viernes",
+    day: "Viernes",
+    short: "DÍA 3",
+    title: "Piernas",
+    goal: "Cuádriceps · Isquios · Gemelos · Aductores · Glúteos",
+    sections: [
+      {
+        title: "Bloque principal",
+        note: "Trabajo completo de piernas",
+        items: [
+          ["Prensa de piernas para cuádriceps", "3 × 10 rep · 70 % 1RM", "antonio-prensa-cuadriceps-generado.webp", "90 s de descanso entre series."],
+          ["Curl femoral tumbado para isquios", "3 × 12 rep · 70 % 1RM", "antonio-curl-femoral-generado.webp", "90 s de descanso entre series."],
+          ["Elevaciones de gemelos en prensa", "3 × 15 rep · 70 % 1RM", "antonio-gemelos-prensa-generado.webp", "60 s de descanso entre series."],
+          ["Aductores en máquina", "3 × 12 rep · 70 % 1RM", "antonio-aductores-maquina-generado.jpg", "90 s de descanso entre series."],
+          ["Patada de glúteo en máquina", "3 × 12 rep por pierna · 70 % 1RM", "antonio-patada-gluteo-maquina-generado.jpg", "90 s de descanso entre series."]
+        ]
+      }
+    ]
+  },
+  {
     id: "sabado",
     day: "Sábado",
-    short: "DÍA 3",
-    title: "Cuerpo completo",
-    goal: "Torso · Cuádriceps · Isquios · Gemelos",
+    short: "DÍA 4",
+    title: "Torso",
+    goal: "Pecho · Espalda · Hombros · Brazos",
     sections: [
       {
         title: "Calentamiento",
@@ -103,7 +123,7 @@ const routines = [
       },
       {
         title: "Bloque principal",
-        note: "Trabajo completo de torso y piernas",
+        note: "Trabajo completo de torso",
         items: [
           ["Press de banca plano con barra", "3 × 8 rep · 80 % 1RM", "antonio-press-banca-barra.png", "120 s de descanso entre series."],
           ["Remo con barra", "3 × 8 rep · 80 % 1RM", "antonio-remo-barra.png", "120 s de descanso entre series."],
@@ -111,15 +131,20 @@ const routines = [
           ["Jalón polea al frente (agarre amplio)", "3 × 12 rep · 70 % 1RM", "antonio-jalon-frente-amplio.png", "90 s de descanso entre series."],
           ["Cruces de pie con poleas", "3 × 10 rep · 70 % 1RM", "antonio-cruces-poleas.png", "90 s de descanso entre series."],
           ["Press francés con mancuerna", "3 × 10 rep · 70 % 1RM", "antonio-press-frances-mancuerna.png", "90 s de descanso entre series."],
-          ["Curl de bíceps sentado con mancuernas", "3 × 10 rep · 70 % 1RM", "antonio-curl-biceps-sentado.png", "90 s de descanso entre series."],
-          ["Prensa de piernas para cuádriceps", "3 × 10 rep · 70 % 1RM", "antonio-prensa-cuadriceps-generado.webp", "90 s de descanso entre series."],
-          ["Curl femoral tumbado para isquios", "3 × 12 rep · 70 % 1RM", "antonio-curl-femoral-generado.webp", "90 s de descanso entre series."],
-          ["Elevaciones de gemelos en prensa", "3 × 15 rep · 70 % 1RM", "antonio-gemelos-prensa-generado.webp", "60 s de descanso entre series."]
+          ["Curl de bíceps sentado con mancuernas", "3 × 10 rep · 70 % 1RM", "antonio-curl-biceps-sentado.png", "90 s de descanso entre series."]
         ]
       }
     ]
   }
 ];
+
+// Keep the original storage IDs when moving these exercises to Friday. This
+// preserves localStorage, IndexedDB and older backups without copying records.
+const movedLegExercises = new Set([
+  "Prensa de piernas para cuádriceps",
+  "Curl femoral tumbado para isquios",
+  "Elevaciones de gemelos en prensa"
+]);
 
 // Alternatives share a routine slot, but keep the name-based storage key of
 // each exercise. Existing keys must never change when adding a variation.
@@ -129,7 +154,8 @@ const exerciseAlternatives = {
   "Elevaciones laterales con polea baja": [["Elevaciones laterales con mancuernas", "antonio-elevaciones-laterales-mancuernas-generado.jpg"]],
   "Curl de bíceps con barra": [["Curl de bíceps en máquina", "antonio-curl-biceps-maquina-generado.jpg"]],
   "Press militar de pie": [["Press militar en máquina", "antonio-press-militar-maquina-generado.jpg"]],
-  "Curl de bíceps sentado con mancuernas": [["Curl de bíceps en máquina", "antonio-curl-biceps-maquina-generado.jpg"]]
+  "Curl de bíceps sentado con mancuernas": [["Curl de bíceps en máquina", "antonio-curl-biceps-maquina-generado.jpg"]],
+  "Patada de glúteo en máquina": [["Patada de glúteo en polea", "antonio-patada-gluteo-polea-generado.jpg"]]
 };
 
 function exerciseVariants(item) {
@@ -244,6 +270,7 @@ function suggestedDay() {
   const today = new Date().getDay();
   if (today === 2) return "martes";
   if (today === 4) return "jueves";
+  if (today === 5) return "viernes";
   if (today === 6) return "sabado";
   if (today < 2 || today === 0) return "martes";
   if (today < 4) return "jueves";
@@ -257,7 +284,9 @@ const viewer = document.querySelector("#imageViewer");
 const metricCards = document.querySelector("#metricCards");
 
 function itemKey(routine, section, name) {
-  return `${routine.id}|${section.title}|${name}`;
+  const storageDay = routine.id === "viernes" && section.title === "Bloque principal" && movedLegExercises.has(name)
+    ? "sabado" : routine.id;
+  return `${storageDay}|${section.title}|${name}`;
 }
 
 function setSaveStatus(message, status = "saved") {
@@ -959,7 +988,7 @@ function renderRoutine(openHistoryKey = "") {
           const repsValue = tracksWeight ? state.reps[key] || "" : "";
           const history = tracksWeight && Array.isArray(state.history[key]) ? state.history[key] : [];
           return `
-            <article class="exercise-card"${variants.length > 1 ? ` data-variant-index="${index}"${index !== selected ? ' inert aria-hidden="true"' : ""}` : ""}>
+            <article class="exercise-card${image.endsWith("-generado.jpg") ? " exercise-card--illustrated" : ""}"${variants.length > 1 ? ` data-variant-index="${index}"${index !== selected ? ' inert aria-hidden="true"' : ""}` : ""}>
               <button class="exercise-image" type="button" data-image="${ASSET}${escapeHtml(image)}" data-title="${escapeHtml(name)}" aria-label="Ampliar imagen de ${escapeHtml(name)}">
                 <img src="${ASSET}${escapeHtml(image)}" alt="Demostración de ${escapeHtml(name)}" loading="lazy" />
                 <span aria-hidden="true">↗</span>
@@ -1052,7 +1081,8 @@ content.addEventListener("scrollend", (event) => {
 }, true);
 
 if ("ResizeObserver" in window) {
-  let previousWidth = 0;
+  // The initial observer callback must not cancel an in-progress arrow swipe.
+  let previousWidth = content.clientWidth;
   new ResizeObserver(() => {
     const width = content.clientWidth;
     if (width === previousWidth) return;
@@ -1265,7 +1295,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 
   window.addEventListener("load", async () => {
     try {
-      const registration = await navigator.serviceWorker.register("./service-worker.js?v=19", { updateViaCache: "none" });
+      const registration = await navigator.serviceWorker.register("./service-worker.js?v=20", { updateViaCache: "none" });
       await registration.update();
     } catch {
       // La app continúa funcionando online aunque el navegador no permita instalarla.
